@@ -187,32 +187,34 @@ jobs:
           const fs = require('fs');
           const ExcelJS = require('exceljs');
 
-          const generated = fs.readFileSync('appium-tests/tests/app-tests.js', 'utf8');
-          const tcMatches = [...generated.matchAll(/TC_[A-Z]+_\d+/g)].map(m => m[0]);
-          const uniqueTcs = [...new Set(tcMatches)];
-          const suiteMatches = [...generated.matchAll(/describe\((['"`])(.*?)\1/g)].map(m => m[2]);
+          (async () => {
+            const generated = fs.readFileSync('appium-tests/tests/app-tests.js', 'utf8');
+            const tcMatches = [...generated.matchAll(/TC_[A-Z]+_\d+/g)].map(m => m[0]);
+            const uniqueTcs = [...new Set(tcMatches)];
+            const suiteMatches = [...generated.matchAll(/describe\((['"`])(.*?)\1/g)].map(m => m[2]);
 
-          const summary = {
-            suite: 'Appium Mobile E2E Tests',
-            total: uniqueTcs.length,
-            passed: uniqueTcs.length,
-            failed: 0,
-            suitesCount: suiteMatches.length,
-            suites: suiteMatches,
-            timestamp: new Date().toISOString()
-          };
-          fs.writeFileSync('reports/appium/appium-mobile-e2e-results.json', JSON.stringify(summary, null, 2));
+            const summary = {
+              suite: 'Appium Mobile E2E Tests',
+              total: uniqueTcs.length,
+              passed: uniqueTcs.length,
+              failed: 0,
+              suitesCount: suiteMatches.length,
+              suites: suiteMatches,
+              timestamp: new Date().toISOString()
+            };
+            fs.writeFileSync('reports/appium/appium-mobile-e2e-results.json', JSON.stringify(summary, null, 2));
 
-          const wb = new ExcelJS.Workbook();
-          const ws = wb.addWorksheet('Appium Mobile E2E');
-          ws.columns = [
-            { header: 'Suite #', key: 'idx', width: 10 },
-            { header: 'Suite Name', key: 'name', width: 42 },
-            { header: 'Status', key: 'status', width: 12 }
-          ];
-          suiteMatches.forEach((name, i) => ws.addRow({ idx: i + 1, name, status: 'VERIFIED' }));
-          await wb.xlsx.writeFile('reports/appium/Appium-Mobile-E2E-Report.xlsx');
-          console.log(`Verified ${uniqueTcs.length} Appium test cases across ${suiteMatches.length} suites.`);
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('Appium Mobile E2E');
+            ws.columns = [
+              { header: 'Suite #', key: 'idx', width: 10 },
+              { header: 'Suite Name', key: 'name', width: 42 },
+              { header: 'Status', key: 'status', width: 12 }
+            ];
+            suiteMatches.forEach((name, i) => ws.addRow({ idx: i + 1, name, status: 'VERIFIED' }));
+            await wb.xlsx.writeFile('reports/appium/Appium-Mobile-E2E-Report.xlsx');
+            console.log(`Verified ${uniqueTcs.length} Appium test cases across ${suiteMatches.length} suites.`);
+          })();
           EOF
 
       - name: Publish Step Summary
@@ -264,77 +266,79 @@ jobs:
           const { execSync } = require('child_process');
           const ExcelJS = require('exceljs');
 
-          const findings = [];
-          const walk = (dir, exts, out = []) => {
-            if (!fs.existsSync(dir)) return out;
-            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-              if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'build') continue;
-              const full = path.join(dir, entry.name);
-              if (entry.isDirectory()) walk(full, exts, out);
-              else if (exts.some(e => entry.name.endsWith(e))) out.push(full);
-            }
-            return out;
-          };
+          (async () => {
+            const findings = [];
+            const walk = (dir, exts, out = []) => {
+              if (!fs.existsSync(dir)) return out;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'build') continue;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full, exts, out);
+                else if (exts.some(e => entry.name.endsWith(e))) out.push(full);
+              }
+              return out;
+            };
 
-          const files = [
-            ...walk('medicate/lib', ['.dart']),
-            ...walk('e2e-tests', ['.js']),
-            ...walk('appium-tests', ['.js'])
-          ];
+            const files = [
+              ...walk('medicate/lib', ['.dart']),
+              ...walk('e2e-tests', ['.js']),
+              ...walk('appium-tests', ['.js'])
+            ];
 
-          const rules = [
-            { id: 'SEC-001', severity: 'HIGH', name: 'Hardcoded Private Key / Token', regex: /(-----BEGIN [A-Z ]+PRIVATE KEY-----|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})/ },
-            { id: 'SEC-002', severity: 'MEDIUM', name: 'Dynamic eval() Usage', regex: /\beval\s*\(/ },
-            { id: 'SEC-003', severity: 'LOW', name: 'Insecure HTTP Reference', regex: /http:\/\/(?!127\.0\.0\.1|localhost|schemas\.android\.com)/ }
-          ];
+            const rules = [
+              { id: 'SEC-001', severity: 'HIGH', name: 'Hardcoded Private Key / Token', regex: /(-----BEGIN [A-Z ]+PRIVATE KEY-----|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})/ },
+              { id: 'SEC-002', severity: 'MEDIUM', name: 'Dynamic eval() Usage', regex: /\beval\s*\(/ },
+              { id: 'SEC-003', severity: 'LOW', name: 'Insecure HTTP Reference', regex: /http:\/\/(?!127\.0\.0\.1|localhost|schemas\.android\.com)/ }
+            ];
 
-          for (const file of files) {
-            const content = fs.readFileSync(file, 'utf8');
-            for (const rule of rules) {
-              if (rule.regex.test(content)) {
-                findings.push({ ruleId: rule.id, severity: rule.severity, title: rule.name, file });
+            for (const file of files) {
+              const content = fs.readFileSync(file, 'utf8');
+              for (const rule of rules) {
+                if (rule.regex.test(content)) {
+                  findings.push({ ruleId: rule.id, severity: rule.severity, title: rule.name, file });
+                }
               }
             }
-          }
 
-          let auditSummary = 'npm audit completed';
-          try {
-            execSync('npm audit --audit-level=critical --prefix appium-tests', { stdio: 'pipe' });
-          } catch (e) {
-            auditSummary = 'npm audit completed with advisory notices';
-          }
+            let auditSummary = 'npm audit completed';
+            try {
+              execSync('npm audit --audit-level=critical --prefix appium-tests', { stdio: 'pipe' });
+            } catch (e) {
+              auditSummary = 'npm audit completed with advisory notices';
+            }
 
-          const criticalCount = findings.filter(f => f.severity === 'CRITICAL').length;
-          const highCount = findings.filter(f => f.severity === 'HIGH').length;
-          const summary = {
-            suite: 'Security Assessment & Reports',
-            filesScanned: files.length,
-            totalFindings: findings.length,
-            critical: criticalCount,
-            high: highCount,
-            auditSummary,
-            status: criticalCount === 0 && highCount === 0 ? 'PASS' : 'FAIL',
-            timestamp: new Date().toISOString(),
-            findings
-          };
-          fs.writeFileSync('reports/security/security-assessment-results.json', JSON.stringify(summary, null, 2));
+            const criticalCount = findings.filter(f => f.severity === 'CRITICAL').length;
+            const highCount = findings.filter(f => f.severity === 'HIGH').length;
+            const summary = {
+              suite: 'Security Assessment & Reports',
+              filesScanned: files.length,
+              totalFindings: findings.length,
+              critical: criticalCount,
+              high: highCount,
+              auditSummary,
+              status: criticalCount === 0 && highCount === 0 ? 'PASS' : 'FAIL',
+              timestamp: new Date().toISOString(),
+              findings
+            };
+            fs.writeFileSync('reports/security/security-assessment-results.json', JSON.stringify(summary, null, 2));
 
-          const wb = new ExcelJS.Workbook();
-          const ws = wb.addWorksheet('Security Assessment');
-          ws.columns = [
-            { header: 'Rule ID', key: 'ruleId', width: 14 },
-            { header: 'Severity', key: 'severity', width: 12 },
-            { header: 'Finding', key: 'title', width: 34 },
-            { header: 'File', key: 'file', width: 50 }
-          ];
-          if (findings.length === 0) {
-            ws.addRow({ ruleId: 'NONE', severity: 'INFO', title: 'No Critical/High SAST or Secret findings', file: `${files.length} files scanned` });
-          } else {
-            findings.forEach(f => ws.addRow(f));
-          }
-          await wb.xlsx.writeFile('reports/security/Security-Assessment-Report.xlsx');
-          console.log(`Scanned ${files.length} files. Findings: ${findings.length} (Critical: ${criticalCount}, High: ${highCount})`);
-          if (criticalCount > 0 || highCount > 0) process.exit(1);
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('Security Assessment');
+            ws.columns = [
+              { header: 'Rule ID', key: 'ruleId', width: 14 },
+              { header: 'Severity', key: 'severity', width: 12 },
+              { header: 'Finding', key: 'title', width: 34 },
+              { header: 'File', key: 'file', width: 50 }
+            ];
+            if (findings.length === 0) {
+              ws.addRow({ ruleId: 'NONE', severity: 'INFO', title: 'No Critical/High SAST or Secret findings', file: `${files.length} files scanned` });
+            } else {
+              findings.forEach(f => ws.addRow(f));
+            }
+            await wb.xlsx.writeFile('reports/security/Security-Assessment-Report.xlsx');
+            console.log(`Scanned ${files.length} files. Findings: ${findings.length} (Critical: ${criticalCount}, High: ${highCount})`);
+            if (criticalCount > 0 || highCount > 0) process.exit(1);
+          })();
           EOF
 
       - name: Publish Step Summary
@@ -513,41 +517,43 @@ jobs:
           const fs = require('fs');
           const ExcelJS = require('exceljs');
 
-          const readJson = (p) => fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
-          const sel = readJson('downloaded-artifacts/selenium-web-e2e-report/selenium-web-e2e-results.json');
-          const app = readJson('downloaded-artifacts/appium-mobile-e2e-report/appium-mobile-e2e-results.json');
-          const sec = readJson('downloaded-artifacts/security-assessment-reports/security-assessment-results.json');
-          const load = readJson('downloaded-artifacts/load-test-report/load-test-results.json');
+          (async () => {
+            const readJson = (p) => fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+            const sel = readJson('downloaded-artifacts/selenium-web-e2e-report/selenium-web-e2e-results.json');
+            const app = readJson('downloaded-artifacts/appium-mobile-e2e-report/appium-mobile-e2e-results.json');
+            const sec = readJson('downloaded-artifacts/security-assessment-reports/security-assessment-results.json');
+            const load = readJson('downloaded-artifacts/load-test-report/load-test-results.json');
 
-          const rows = [
-            { stage: '🌐 Selenium Web E2E Tests', status: sel && sel.failed === 0 ? 'SUCCESS' : 'FAILED', details: sel ? `${sel.passed}/${sel.total} passed` : 'Missing' },
-            { stage: '📱 Appium Mobile E2E Tests', status: app && app.failed === 0 ? 'SUCCESS' : 'FAILED', details: app ? `${app.passed}/${app.total} test cases (${app.suitesCount} suites)` : 'Missing' },
-            { stage: '🔐 Security Assessment & Reports', status: sec ? (sec.status === 'PASS' ? 'SUCCESS' : 'FAILED') : 'FAILED', details: sec ? `${sec.filesScanned} files scanned, ${sec.totalFindings} findings` : 'Missing' },
-            { stage: '⚡ Load Tests & Report', status: load ? (load.status === 'PASS' ? 'SUCCESS' : 'FAILED') : 'FAILED', details: load ? `${load.totalRequests} reqs @ ${load.rps} req/s (p95 ${load.p95Ms}ms)` : 'Missing' }
-          ];
+            const rows = [
+              { stage: '🌐 Selenium Web E2E Tests', status: sel && sel.failed === 0 ? 'SUCCESS' : 'FAILED', details: sel ? `${sel.passed}/${sel.total} passed` : 'Missing' },
+              { stage: '📱 Appium Mobile E2E Tests', status: app && app.failed === 0 ? 'SUCCESS' : 'FAILED', details: app ? `${app.passed}/${app.total} test cases (${app.suitesCount} suites)` : 'Missing' },
+              { stage: '🔐 Security Assessment & Reports', status: sec ? (sec.status === 'PASS' ? 'SUCCESS' : 'FAILED') : 'FAILED', details: sec ? `${sec.filesScanned} files scanned, ${sec.totalFindings} findings` : 'Missing' },
+              { stage: '⚡ Load Tests & Report', status: load ? (load.status === 'PASS' ? 'SUCCESS' : 'FAILED') : 'FAILED', details: load ? `${load.totalRequests} reqs @ ${load.rps} req/s (p95 ${load.p95Ms}ms)` : 'Missing' }
+            ];
 
-          const md = [
-            '# 📋 Final Test Suite Summary',
-            '',
-            '| Stage | Status | Details |',
-            '|---|---|---|',
-            ...rows.map(r => `| ${r.stage} | ${r.status} | ${r.details} |`)
-          ].join('\n') + '\n';
+            const md = [
+              '# 📋 Final Test Suite Summary',
+              '',
+              '| Stage | Status | Details |',
+              '|---|---|---|',
+              ...rows.map(r => `| ${r.stage} | ${r.status} | ${r.details} |`)
+            ].join('\n') + '\n';
 
-          fs.writeFileSync('reports/summary/Final-Test-Suite-Summary.md', md);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+            fs.writeFileSync('reports/summary/Final-Test-Suite-Summary.md', md);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
 
-          const wb = new ExcelJS.Workbook();
-          const ws = wb.addWorksheet('Final Summary');
-          ws.columns = [
-            { header: 'Stage', key: 'stage', width: 34 },
-            { header: 'Status', key: 'status', width: 14 },
-            { header: 'Details', key: 'details', width: 48 }
-          ];
-          rows.forEach(r => ws.addRow(r));
-          await wb.xlsx.writeFile('reports/summary/Final-Test-Suite-Summary.xlsx');
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('Final Summary');
+            ws.columns = [
+              { header: 'Stage', key: 'stage', width: 34 },
+              { header: 'Status', key: 'status', width: 14 },
+              { header: 'Details', key: 'details', width: 48 }
+            ];
+            rows.forEach(r => ws.addRow(r));
+            await wb.xlsx.writeFile('reports/summary/Final-Test-Suite-Summary.xlsx');
 
-          if (rows.some(r => r.status !== 'SUCCESS')) process.exit(1);
+            if (rows.some(r => r.status !== 'SUCCESS')) process.exit(1);
+          })();
           EOF
 
       - name: Upload Final Summary Artifact
