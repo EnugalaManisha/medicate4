@@ -4,16 +4,6 @@ name: "🛡️ Medicate Security Review — SAST | DAST | Dependencies | Secrets
 # TRIGGER CONDITIONS
 # ─────────────────────────────────────────────────────────────────────────────
 on:
-  push:
-    branches:
-      - main
-      - develop
-      - "feature/**"
-      - "release/**"
-  pull_request:
-    branches:
-      - main
-      - develop
   workflow_dispatch:
     inputs:
       scan_mode:

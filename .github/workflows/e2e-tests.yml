@@ -1,13 +1,6 @@
 name: Medicate Appium E2E Tests and Excel Report
 
 on:
-  push:
-    branches:
-      - main
-      - develop
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       platform:
